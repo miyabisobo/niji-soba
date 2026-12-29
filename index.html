@@ -7,6 +7,7 @@
 <meta property="og:title" content="虹色年越しそば108">
 <meta property="og:description" content="年越しそばを受けて108の煩悩を祓う、約80秒の虹色ゲーム">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://niwanoniwa.github.io/niji-soba/">
 <meta name="twitter:card" content="summary">
 <style>*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 <title>虹色年越しそば108</title>
@@ -30,6 +31,9 @@ button{font-family:var(--display);cursor:pointer;border:0;color:#1a0d3d}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #mute{position:absolute;right:8px;bottom:8px;z-index:2;font-size:12px;padding:7px 12px;border-radius:99px;background:var(--panel);color:var(--fg)}
 #score{font-size:44px;color:var(--gold)}
+#preview{z-index:3;background:rgba(18,10,51,.96)}
+#shot{width:100%;height:auto;border-radius:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 @media (prefers-reduced-motion:reduce){h1,.go{animation:none}}
 </style>
 </head>
@@ -46,8 +50,15 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <h1>あけまして<br>おめでとう！</h1>
 <div class="box"><div id="rank"></div><div id="score"></div><div id="detail"></div></div>
 <button class="go" id="again">もう一杯</button>
+<button class="sub" id="snap">画像を保存</button>
 <button class="sub" id="copy">結果をコピー</button>
 <div id="share" class="box" hidden style="user-select:text;-webkit-user-select:text;font-size:12px"></div>
+</div>
+<div class="panel" id="preview" hidden>
+<img id="shot" alt="結果の画像">
+<div class="row" id="actions"><button class="sub" id="save">画像を保存</button><button class="sub" id="post">Xに投稿</button><button class="sub" id="close">とじる</button></div>
+<div class="row box" id="ask" hidden><span>ダウンロードしますか？</span><button class="sub" id="yes">はい</button><button class="sub" id="no">いいえ</button></div>
+<div class="box" id="note" hidden></div>
 </div>
 <button id="mute">音 ON</button>
 </div>
@@ -84,7 +95,7 @@ let state='title',time=0,score=0,combo=0,best=0,bonnou=108,fever=0,spawn=0,slurp
 let items=[],parts=[],texts=[],bowl={x:W/2,tx:W/2},keys={},last=0;
 const KINDS={ebi:{p:300,n:'えび天'},negi:{p:100,n:'ねぎ'},kama:{p:150,n:'かまぼこ'},egg:{p:200,n:'たまご'},niji:{p:500,n:'虹えび天'},bad:{p:0,n:'煩悩'}};
 const BAD=['欲','怒','怠','焦','妬'];
-const RANKS=[[0,'ただのそば職人','#d8d2c4'],[50000,'腕利きそば職人','#7dffa8'],[200000,'そば打ち名人','#5ee3ff'],[500000,'虹色そばの達人','#ff8ae2'],[1000000,'伝説のそば仙人','#ffd84a']];
+const RANKS=[[0,'ただのそば職人','#d8d2c4'],[50000,'腕利きそば職人','#7dffa8'],[200000,'そば打ち名人','#5ee3ff'],[500000,'虹色そばの達人','#ff8ae2'],[700000,'伝説のそば仙人','#ffd84a']];
 const NEED=8;let charge=0,nijiReady=false,topRank=0,spurt=false,rot=0;
 const rankOf=v=>RANKS.reduce((a,r,i)=>v>=r[0]?i:a,0);
 function checkRank(){const i=rankOf(score);if(i>topRank){topRank=i;say('昇格！'+RANKS[i][1],W/2,H*.5,26);fanfare();burst(W/2,70,50,300)}}
@@ -105,7 +116,9 @@ function say(t,x,y,size){texts.push({t,x,y,size,life:1})}
 function add(){const r=Math.random(),played=60-time;
  let k=fever<=0&&r<(played>6?.435:.4)?'bad':['ebi','negi','kama','egg'][Math.random()*4|0];
  if(nijiReady&&fever<=0){k='niji';nijiReady=false}
- items.push({k,x:30+Math.random()*(W-60),y:-30,v:H*(.36+played*.004)*(.85+Math.random()*.3),a:Math.random()-.5,c:BAD[Math.random()*5|0]})}
+ const sc=k!=='bad'?1:spurt?2:Math.random()<.5?1:1.5,m=30*sc,x=m+Math.random()*(W-m*2);
+ const move=k==='bad'&&!spurt?['straight','zigzag','sway','slant'][Math.random()*4|0]:'straight';
+ items.push({sc,move,k,x,x0:x,age:0,dir:Math.random()<.5?-1:1,y:-30*sc,v:H*(.36+played*.004)*(.85+Math.random()*.3),a:Math.random()-.5,c:BAD[Math.random()*5|0]})}
 
 function catchItem(it){
  if(it.k==='bad'){combo=0;charge=0;score=Math.max(0,score-300);shake=calm?0:.3;say('煩悩…',it.x,it.y,26);tone(160,0,.35,'sawtooth',.25,60);bonnou=Math.min(108,bonnou+3);return}
@@ -126,10 +139,43 @@ function finish(){state='result';bell();setTimeout(bell,900);
  let hi=0;try{hi=+localStorage.getItem('nijisoba')||0;if(score>hi)localStorage.setItem('nijisoba',score)}catch(e){}
  $('rank').textContent=rank;$('score').textContent=score.toLocaleString()+'点';
  $('detail').innerHTML='最大 '+best+' コンボ ／ すすり '+slurps+' 回<br>'+(bonnou?'残った煩悩 '+bonnou:'煩悩ゼロで2027年！')+'<br>'+(score>hi?'自己ベスト更新！':'自己ベスト '+hi.toLocaleString()+'点');
- $('share').textContent='虹色年越しそば108で '+score.toLocaleString()+'点【'+rank+'】最大'+best+'コンボ #年越しそば';
+ $('share').textContent='虹色年越しそば108で '+score.toLocaleString()+'点【'+rank+'】最大'+best+'コンボ #年越しそば https://niwanoniwa.github.io/niji-soba/';
+ last_={rank,color:RANKS[rankOf(score)][2],score,combo:best,slurps,bonnou};$('preview').hidden=true;
  const btn=$('again');btn.disabled=true;$('result').hidden=false;setTimeout(()=>btn.disabled=false,800);$('copy').textContent='結果をコピー'}
 $('copy').onclick=()=>{const s=$('share'),fail=()=>{s.hidden=false;$('copy').textContent='下の文を選んでコピー'};
  try{navigator.clipboard.writeText(s.textContent).then(()=>$('copy').textContent='コピーしました',fail)}catch(e){fail()}};
+
+/* ---- result image ---- */
+const GAME_URL='https://niwanoniwa.github.io/niji-soba/';
+let last_=null,shotBlob=null;
+const shareText=()=>'虹色年越しそば108で '+last_.score.toLocaleString()+'点！称号は【'+last_.rank+'】 #年越しそば';
+async function makeShot(){const c=document.createElement('canvas');c.width=1200;c.height=675;const x=c.getContext('2d');
+ const font=n=>n+'px "Mochiy Pop One","Hiragino Maru Gothic ProN",sans-serif';
+ const lines=['虹色年越しそば108',last_.rank,last_.score.toLocaleString()+'点','最大 '+last_.combo+' コンボ ／ すすり '+last_.slurps+' 回'];
+ try{await Promise.race([document.fonts.load(font(40),lines.join('')),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+ x.fillStyle='#120a33';x.fillRect(0,0,1200,675);
+ for(let i=0;i<14;i++){x.fillStyle='hsl('+i*360/14+' 85% 48%)';x.beginPath();x.moveTo(600,338);x.arc(600,338,900,i*Math.PI/7,i*Math.PI/7+Math.PI/9);x.fill()}
+ x.fillStyle='rgba(18,10,51,.9)';x.fillRect(110,60,980,555);x.strokeStyle='#ffd84a';x.lineWidth=8;x.strokeRect(110,60,980,555);
+ x.textAlign='center';x.textBaseline='middle';
+ [[40,130,'#fff8e8'],[72,240,last_.color],[140,400,'#ffd84a'],[34,520,'#fff8e8']].forEach(([n,y,col],i)=>{x.font=font(n);x.fillStyle=col;x.fillText(lines[i],600,y,920)});
+ x.font=font(22);x.fillStyle='#b9aee0';x.fillText(GAME_URL.replace('https://',''),600,578);
+ return c}
+function note(t){$('note').textContent=t;$('note').hidden=!t}
+$('snap').onclick=async()=>{const c=await makeShot();$('shot').src=c.toDataURL('image/png');c.toBlob(b=>{shotBlob=b;note('');$('ask').hidden=true;$('actions').hidden=false;$('preview').hidden=false},'image/png')};
+$('close').onclick=()=>$('preview').hidden=true;
+$('save').onclick=()=>{note('');$('actions').hidden=true;$('ask').hidden=false};
+$('no').onclick=()=>{$('ask').hidden=true;$('actions').hidden=false};
+$('yes').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(shotBlob);a.href=u;a.download='niji-soba-'+last_.score+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);
+ $('no').onclick();note('ダウンロードを開始しました。写真アプリに入れたい場合は、画像を長押しして保存してください。')};
+$('post').onclick=()=>{const file=new File([shotBlob],'niji-soba.png',{type:'image/png'});
+ const intent='https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText())+'&url='+encodeURIComponent(GAME_URL);
+ const open_=()=>{if(!window.open(intent,'_blank'))location.href=intent};
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+  note('共有先で「X」を選んでください。');
+  navigator.share({files:[file],text:shareText()+' '+GAME_URL}).catch(e=>{if(e.name!=='AbortError'){note('共有できませんでした。画像を保存してからXに添付してください。')}});return}
+ let copy;try{copy=navigator.clipboard.write([new ClipboardItem({'image/png':shotBlob})])}catch(e){copy=Promise.reject(e)}
+ open_();
+ copy.then(()=>note('画像をコピーしました。Xの投稿画面に貼り付けてください（Ctrl+V / ⌘V）。'),()=>note('画像は自動で添付できません。画像を保存して、投稿画面に添付してください。'))};
 
 function update(dt){
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt}parts=parts.filter(p=>p.life>0).slice(-500);
@@ -140,15 +186,21 @@ function update(dt){
  if(state==='play'||state==='slurp')checkRank();
  if(state==='slurp'){time-=dt;if(time<=0)finish();return}
  if(state!=='play')return;
- time-=dt;fever=Math.max(0,fever-dt);
+ time-=dt;const wasFever=fever>0;fever=Math.max(0,fever-dt);
+ if(wasFever&&fever===0){for(const i of items)burst(i.x,i.y,8,220);items=[];spawn=.5;say('フィーバー終了！',W/2,H*.4,24)}
  if(keys.ArrowLeft)bowl.tx-=W*1.4*dt;if(keys.ArrowRight)bowl.tx+=W*1.4*dt;
  bowl.tx=Math.max(50,Math.min(W-50,bowl.tx));bowl.x+=(bowl.tx-bowl.x)*Math.min(1,dt*22);
  spawn-=dt;if(spawn<=0){add();spawn=fever>0?.12:.55-(60-time)*.0045}
- if(time<=20&&!spurt){spurt=true;say('ラストスパート！',W/2,H*.36,32);fanfare()}
+ if(time<=20&&!spurt){spurt=true;for(const i of items)if(i.k==='bad'){i.sc=2;i.move='straight'}say('ラストスパート！',W/2,H*.36,32);fanfare()}
  const by=H-110,speed=(spurt?1.5:1)*(fever>0?1.8:1);
  for(const it of items){const py=it.y;it.y+=it.v*speed*dt;
+  if(it.move!=='straight'){it.age+=dt;const a=it.age,m=30*it.sc;let x=it.x0;
+   if(it.move==='zigzag')x+=it.dir*55*(2/Math.PI)*Math.asin(Math.sin(a*7));
+   else if(it.move==='sway')x+=it.dir*75*Math.sin(a*3.5);
+   else x+=it.dir*W*.28*a;
+   const span=W-m*2,q=(((x-m)%(span*2))+span*2)%(span*2);it.x=m+(q>span?span*2-q:q)}
   if(fever>0)it.x+=(bowl.x-it.x)*dt*4;
-  if(!it.done&&py<=by+14&&it.y>=by-14&&Math.abs(it.x-bowl.x)<(it.k==='bad'?48:56)){it.done=1;catchItem(it)}
+  if(!it.done&&py<=by+14&&it.y>=by-14&&Math.abs(it.x-bowl.x)<(it.k==='bad'?23+25*it.sc:56)){it.done=1;catchItem(it)}
   else if(!it.done&&!it.miss&&py<=by+14&&it.y>by+14){it.miss=1;if(it.k!=='bad'){combo=0;charge=0}}}
  items=items.filter(i=>!i.done&&i.y<H+40);
  if(time<=0){state='slurp';time=8;items=[];fever=0;lastBell=0;say('すすれ！！',W/2,H*.3,48);fanfare()}}
@@ -186,7 +238,7 @@ function draw(t){g.save();
  if(fever>0&&!calm){g.lineCap='round';g.lineWidth=3;for(let i=0;i<24;i++){const x=(i*71.9)%W,y=(i*137+t*900)%(H+120)-60;g.strokeStyle=`hsla(${(i*30+t*120)%360},100%,75%,.55)`;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-55);g.stroke()}}
  for(let i=0;i<30;i++)ell((i*97.3)%W,(i*53.7+t*12)%H,1.5,1.5,'#fff8');
  if(shake>0)g.translate(Math.random()*10-5,Math.random()*10-5);
- if(state==='play'){for(const i of items){if(fever>0)for(let n=3;n;n--){g.globalAlpha=.5-n*.12;ell(i.x,i.y-n*22,15-n*2,15-n*2,`hsl(${(t*200+n*60)%360} 100% 65%)`)}g.globalAlpha=1;food(i.k,i.x,i.y,t,i.c)}
+ if(state==='play'){for(const i of items){if(fever>0)for(let n=3;n;n--){g.globalAlpha=.5-n*.12;ell(i.x,i.y-n*22,15-n*2,15-n*2,`hsl(${(t*200+n*60)%360} 100% 65%)`)}g.globalAlpha=1;if(i.sc>1){g.save();g.translate(i.x,i.y);g.scale(i.sc,i.sc);food(i.k,0,0,t,i.c);g.restore()}else food(i.k,i.x,i.y,t,i.c)}
   drawBowl(bowl.x,H-105,1,t);
   txt(score.toLocaleString(),W/2,26,30,'#ffd84a');hudRank(t);
   txt('残り '+Math.ceil(time)+'秒',66,104,14,spurt?'#ff8a8a':'#fff8e8');txt('煩悩 '+bonnou,W-60,104,15,'#d9b8ff');
