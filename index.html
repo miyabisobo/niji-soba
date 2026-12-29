@@ -139,7 +139,7 @@ function finish(){state='result';bell();setTimeout(bell,900);
  let hi=0;try{hi=+localStorage.getItem('nijisoba')||0;if(score>hi)localStorage.setItem('nijisoba',score)}catch(e){}
  $('rank').textContent=rank;$('score').textContent=score.toLocaleString()+'点';
  $('detail').innerHTML='最大 '+best+' コンボ ／ すすり '+slurps+' 回<br>'+(bonnou?'残った煩悩 '+bonnou:'煩悩ゼロで2027年！')+'<br>'+(score>hi?'自己ベスト更新！':'自己ベスト '+hi.toLocaleString()+'点');
- $('share').textContent='虹色年越しそば108で '+score.toLocaleString()+'点【'+rank+'】最大'+best+'コンボ #年越しそば https://miyabisobo.github.io/niji-soba/';
+ $('share').textContent='虹色年越しそば108で '+score.toLocaleString()+'点【'+rank+'】最大'+best+'コンボ #虹そば https://miyabisobo.github.io/niji-soba/';
  last_={rank,color:RANKS[rankOf(score)][2],score,combo:best,slurps,bonnou};$('preview').hidden=true;
  const btn=$('again');btn.disabled=true;$('result').hidden=false;setTimeout(()=>btn.disabled=false,800);$('copy').textContent='結果をコピー'}
 $('copy').onclick=()=>{const s=$('share'),fail=()=>{s.hidden=false;$('copy').textContent='下の文を選んでコピー'};
